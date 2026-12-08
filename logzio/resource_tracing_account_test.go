@@ -37,7 +37,7 @@ func TestAccLogzioTracingAccount_CreateUpdateTracingAccount(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, tracingAccountName, accountName),
 					resource.TestCheckResourceAttr(resourceName, tracingAccountMaxDailyGB, "1"),
-					resource.TestCheckResourceAttr(resourceName, tracingAccountAuthorizedAccounts+".0", accountId),
+					resource.TestCheckTypeSetElemAttr(resourceName, tracingAccountAuthorizedAccounts+".*", accountId),
 					resource.TestCheckResourceAttrSet(resourceName, tracingAccountId),
 					resource.TestCheckResourceAttrSet(resourceName, tracingAccountRetention),
 				),

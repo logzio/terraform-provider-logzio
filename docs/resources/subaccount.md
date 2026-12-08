@@ -35,7 +35,7 @@ resource "logzio_subaccount" "my_subaccount" {
 * `email` - (String) Email address of an existing admin user on the main account which will also become the admin of the subaccount being created.
 * `account_name` - (String) Name of the subaccount.
 * `retention_days` - (Integer) Number of days that log data is retained.
-* `sharing_objects_accounts` - (List) IDs of accounts that can access the account's Kibana objects. Can be an empty array.
+* `sharing_objects_accounts` - (Set) IDs of accounts that can access the account's Kibana objects. Can be an empty array.
 
 ### Optional
 * `max_daily_gb` - (Float) Maximum daily log volume that the subaccount can index, in GB. For **Consumption** accounts the API ignores this value on creation (usage is capped by `soft_limit_gb`), and the provider does not report the difference as drift.

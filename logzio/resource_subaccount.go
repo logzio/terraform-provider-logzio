@@ -107,7 +107,7 @@ func resourceSubAccount() *schema.Resource {
 				Optional: true,
 			},
 			subAccountSharingObjectsAccounts: {
-				Type: schema.TypeList,
+				Type: schema.TypeSet,
 				Elem: &schema.Schema{
 					Type: schema.TypeInt,
 				},
@@ -308,7 +308,7 @@ func setTokenAndId(d *schema.ResourceData, m interface{}, id int64) error {
 }
 
 func getCreateSubAccountFromSchema(d *schema.ResourceData) sub_accounts.CreateOrUpdateSubAccount {
-	sharingAccounts := d.Get(subAccountSharingObjectsAccounts).([]interface{})
+	sharingAccounts := d.Get(subAccountSharingObjectsAccounts).(*schema.Set).List()
 	// Allows users to insert empty array of sharingObjectAccounts, but avoiding `nil`
 	sharingObjectAccounts := make([]int32, 0)
 	for _, accountId := range sharingAccounts {
