@@ -1,10 +1,13 @@
 package logzio
 
 import (
+	"context"
 	"fmt"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/logzio/logzio_terraform_provider/logzio/utils"
+	"github.com/stretchr/testify/require"
 	"os"
 	"regexp"
 	"strconv"
@@ -275,6 +278,7 @@ func TestAccLogzioMetricsAccount_CreateMetricsAccountConsumptionSoftLimit(t *tes
 	resourceName := "logzio_metrics_account.test_subaccount"
 	terraformPlan := testAccCheckLogzioMetricsAccountConfigSoftLimit(email, accountName, accountId, "1000")
 	terraformPlanUpdate := testAccCheckLogzioMetricsAccountConfigSoftLimit(email, accountName, accountId, "2000")
+	terraformPlanRename := testAccCheckLogzioMetricsAccountConfigSoftLimit(email, accountName+"_renamed", accountId, "2000")
 	defer utils.SleepAfterTest()
 
 	resource.Test(t, resource.TestCase{
@@ -299,7 +303,14 @@ func TestAccLogzioMetricsAccount_CreateMetricsAccountConsumptionSoftLimit(t *tes
 				),
 			},
 			{
-				Config:                  terraformPlanUpdate,
+				// An update that leaves the soft limit as is must not reset it to plan_uts
+				Config: terraformPlanRename,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, metricsAccountSoftLimit, "2000"),
+				),
+			},
+			{
+				Config:                  terraformPlanRename,
 				ResourceName:            resourceName,
 				ImportState:             true,
 				ImportStateVerify:       true,
@@ -341,4 +352,63 @@ resource "logzio_metrics_account" "test_subaccount" {
   ]
 }
 `, email, accountName, softLimit, accountId)
+}
+
+func TestSuppressPlanUtsDiffWhenSoftLimitConfigured(t *testing.T) {
+	cases := []struct {
+		name          string
+		state         map[string]string // nil for an account that is not created yet
+		config        map[string]cty.Value
+		expectPlanUts bool
+	}{
+		{
+			name:          "consumption account, API set plan_uts to the soft limit",
+			state:         map[string]string{metricsAccountPlanUts: "1000", metricsAccountSoftLimit: "1000"},
+			config:        map[string]cty.Value{metricsAccountPlanUts: cty.NumberIntVal(100), metricsAccountSoftLimit: cty.NumberIntVal(1000)},
+			expectPlanUts: false,
+		},
+		{
+			name:          "consumption account without a configured soft limit",
+			state:         map[string]string{metricsAccountPlanUts: "100", metricsAccountSoftLimit: "100"},
+			config:        map[string]cty.Value{metricsAccountPlanUts: cty.NumberIntVal(200)},
+			expectPlanUts: true,
+		},
+		{
+			name:          "new consumption account",
+			config:        map[string]cty.Value{metricsAccountPlanUts: cty.NumberIntVal(100), metricsAccountSoftLimit: cty.NumberIntVal(1000)},
+			expectPlanUts: true,
+		},
+		{
+			name:          "subscription account",
+			state:         map[string]string{metricsAccountPlanUts: "100"},
+			config:        map[string]cty.Value{metricsAccountPlanUts: cty.NumberIntVal(200)},
+			expectPlanUts: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			metricsAccountResource := resourceMetricsAccount()
+			attributes := map[string]cty.Value{}
+			for name, attributeType := range metricsAccountResource.CoreConfigSchema().ImpliedType().AttributeTypes() {
+				attributes[name] = cty.NullVal(attributeType)
+			}
+			for name, value := range tc.config {
+				attributes[name] = value
+			}
+			configValue := cty.ObjectVal(attributes)
+			config := terraform.NewResourceConfigShimmed(configValue, metricsAccountResource.CoreConfigSchema())
+			// Terraform hands the provider the raw config on the prior state, as PlanResourceChange does
+			state := &terraform.InstanceState{Attributes: tc.state, RawConfig: configValue}
+			if tc.state != nil {
+				state.ID = "1"
+			}
+
+			diff, err := metricsAccountResource.Diff(context.Background(), state, config, nil)
+			require.NoError(t, err)
+
+			_, hasPlanUts := diff.Attributes[metricsAccountPlanUts]
+			require.Equal(t, tc.expectPlanUts, hasPlanUts)
+		})
+	}
 }

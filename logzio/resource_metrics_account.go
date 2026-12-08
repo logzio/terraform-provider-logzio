@@ -62,8 +62,9 @@ func resourceMetricsAccount() *schema.Resource {
 				Computed: true,
 			},
 			metricsAccountPlanUts: {
-				Type:     schema.TypeInt,
-				Optional: true,
+				Type:             schema.TypeInt,
+				Optional:         true,
+				DiffSuppressFunc: suppressPlanUtsDiffWhenSoftLimitConfigured,
 			},
 			metricsAccountAuthorizedAccounts: {
 				Type: schema.TypeSet,
@@ -174,6 +175,10 @@ func resourceMetricsAccountUpdate(ctx context.Context, d *schema.ResourceData, m
 	}
 
 	updateMetricsAccount := getCreateMetricsAccountFromSchema(d)
+	// On consumption accounts the API writes plan_uts to the soft limit too, so it would undo the configured soft limit.
+	if isMetricsAccountSoftLimitConfigured(d) {
+		updateMetricsAccount.PlanUts = nil
+	}
 	err = MetricsClient.UpdateMetricsAccount(id, updateMetricsAccount)
 	if err != nil {
 		return diag.FromErr(err)
@@ -281,4 +286,10 @@ func getCreateMetricsAccountFromSchema(d *schema.ResourceData) metrics_accounts.
 func isMetricsAccountSoftLimitConfigured(d *schema.ResourceData) bool {
 	value, diags := d.GetRawConfigAt(cty.GetAttrPath(metricsAccountSoftLimit))
 	return !diags.HasError() && !value.IsNull()
+}
+
+// The soft limit only exists on consumption accounts, where the API sets plan_uts to the soft limit.
+// Creating still needs plan_uts, so only an existing account's diff is suppressed.
+func suppressPlanUtsDiffWhenSoftLimitConfigured(_, _, _ string, d *schema.ResourceData) bool {
+	return d.Id() != "" && isMetricsAccountSoftLimitConfigured(d)
 }
