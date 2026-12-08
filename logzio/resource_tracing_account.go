@@ -62,7 +62,7 @@ func resourceTracingAccount() *schema.Resource {
 				Computed: true,
 			},
 			tracingAccountAuthorizedAccounts: {
-				Type: schema.TypeList,
+				Type: schema.TypeSet,
 				Elem: &schema.Schema{
 					Type: schema.TypeInt,
 				},
@@ -177,7 +177,7 @@ func setTracingAccount(d *schema.ResourceData, tracingAccount *tracing_accounts.
 }
 
 func getCreateTracingAccountFromSchema(d *schema.ResourceData) tracing_accounts.CreateOrUpdateTracingAccount {
-	accounts := d.Get(tracingAccountAuthorizedAccounts).([]interface{})
+	accounts := d.Get(tracingAccountAuthorizedAccounts).(*schema.Set).List()
 	// Allows users to insert an empty array of authorizedAccounts, but avoiding `nil`
 	authorizedAccounts := make([]int32, 0)
 	for _, accountId := range accounts {

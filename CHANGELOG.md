@@ -1,6 +1,11 @@
 # Changes by Version
 
 <!-- next version -->
+## v1.30.1
+- Fix different order returned by the API does not count as change for: 
+  - `authorized_accounts` of [`logzio_metrics_account`](./docs/resources/metrics_account.md) and [`logzio_tracing_account`](./docs/resources/tracing_account.md) resources
+  - `sharing_objects_accounts` of the [`logzio_subaccount`](./docs/resources/subaccount.md) resource
+
 ## v1.30.0
 - Upgrade `logzio_client_terraform` to `1.33.0`.
 - Add support for the [`logzio_warm_tier`](./docs/resources/warm_tier.md) resource: manages the warm tier retention of the main account or a sub account.

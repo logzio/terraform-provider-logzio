@@ -66,7 +66,7 @@ func resourceMetricsAccount() *schema.Resource {
 				Optional: true,
 			},
 			metricsAccountAuthorizedAccounts: {
-				Type: schema.TypeList,
+				Type: schema.TypeSet,
 				Elem: &schema.Schema{
 					Type: schema.TypeInt,
 				},
@@ -256,7 +256,7 @@ func setMetricsAccount(d *schema.ResourceData, metricsAccount *metrics_accounts.
 }
 
 func getCreateMetricsAccountFromSchema(d *schema.ResourceData) metrics_accounts.CreateOrUpdateMetricsAccount {
-	accounts := d.Get(metricsAccountAuthorizedAccounts).([]interface{})
+	accounts := d.Get(metricsAccountAuthorizedAccounts).(*schema.Set).List()
 	// Allows users to insert empty array of authorizedAccounts, but avoiding `nil`
 	authorizedAccounts := make([]int32, 0)
 	for _, accountId := range accounts {
